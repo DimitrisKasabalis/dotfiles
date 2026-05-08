@@ -1,0 +1,61 @@
+# ===================================================
+# Paranoid .gitignore for dotfiles repo
+# Better to be too aggressive than leak a credential.
+# ===================================================
+
+# --- Credentials & secrets ---
+.env
+.env.*
+*.local
+*.key
+*.pem
+*_rsa
+*_rsa.pub
+*_ed25519
+*_ed25519.pub
+*_ecdsa
+*_ecdsa.pub
+.git-credentials
+.netrc
+hosts.yml
+gh/hosts.yml
+**/credentials
+**/credentials.json
+**/auth.json
+**/token
+**/.ssh/known_hosts*
+**/.ssh/id_*
+**/.ssh/*.pub
+
+# --- Tool auth/state caches ---
+**/.fly/
+**/.kube/
+**/.docker/config.json
+**/.aws/credentials
+**/.npmrc
+**/.yarnrc
+.claude.json
+.claude.json.backup
+
+# --- Histories (personal) ---
+.bash_history
+.zsh_history
+.python_history
+.duckdb_history
+.viminfo
+.zcompdump
+.zsh_sessions/
+
+# --- OS junk ---
+.DS_Store
+*.swp
+*.swo
+*~
+
+# --- Editor ---
+.idea/
+.vscode/
+
+# --- Stow ---
+.stow-local-ignore
+.git-credentials
