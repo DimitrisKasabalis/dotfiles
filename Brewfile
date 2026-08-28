@@ -64,6 +64,7 @@ brew "ripgrep"
 # Contract-oriented programming language
 brew "solidity"
 # Cross-shell prompt for astronauts
+brew "powerlevel10k"
 brew "starship"
 # Crypto and x509 Swiss-Army-Knife
 brew "step"

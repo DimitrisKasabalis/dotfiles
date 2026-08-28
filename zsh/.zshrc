@@ -1,6 +1,12 @@
 # ~/.zshrc — interactive shell configuration
 # Homebrew PATH is set in ~/.zprofile via `brew shellenv`.
 
+# Powerlevel10k instant prompt. Must stay at the very top: it renders a prompt
+# before the rest of this file runs. Nothing above it may write to stdout.
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
 # Dedupe PATH entries instead of letting nested shells stack them up.
 typeset -U path PATH
 
@@ -33,7 +39,8 @@ command -v bat >/dev/null 2>&1 && export MANPAGER="bat -l man -p"
 export GPG_TTY=$(tty)
 
 # --- tools ---
-eval "$(starship init zsh)"
+source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
+[[ -f ~/.p10k.zsh ]] && source ~/.p10k.zsh
 eval "$(zoxide init --cmd cd zsh)"
 source <(fzf --zsh)
 eval "$(atuin init zsh)"
