@@ -55,3 +55,8 @@
 	line-numbers = true
 [merge]
 	conflictstyle = zdiff3
+
+# Readable diffs for .plist files (iTerm2 prefs). Paired with the
+# `*.plist diff=plist` rule in this repo's .gitattributes.
+[diff "plist"]
+	textconv = plutil -convert xml1 -o -
