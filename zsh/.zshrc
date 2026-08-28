@@ -1,35 +1,36 @@
-# ~/.zshrc
+# ~/.zshrc — interactive shell configuration
 # Homebrew PATH is set in ~/.zprofile via `brew shellenv`.
 
-# --- fish-like autosuggestions (gray hint from history; press → to accept) ---
-source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+# Dedupe PATH entries instead of letting nested shells stack them up.
+typeset -U path PATH
 
-# --- Starship prompt ---
-eval "$(starship init zsh)"
-
-# --- convenience: activate the project venv from anywhere in the repo ---
-alias va='source bioclima/bin/activate'
-
-# --- syntax highlighting MUST be sourced last ---
-source /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-
-# bun completions
-[ -s "/Users/dimitriskasampalis/.bun/_bun" ] && source "/Users/dimitriskasampalis/.bun/_bun"
-
-# bun
+export PATH="$HOME/.local/bin:$PATH"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-# Hermes Agent — ensure ~/.local/bin is on PATH
-export PATH="$HOME/.local/bin:$PATH"
+# --- history ---
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=100000
+SAVEHIST=100000
+setopt APPEND_HISTORY SHARE_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE
+setopt HIST_EXPIRE_DUPS_FIRST HIST_FIND_NO_DUPS
 
-# --- plugins ---
-# --- plugins ---
-ANTIDOTE="$(brew --prefix antidote 2>/dev/null)/share/antidote/antidote.zsh"
-if [[ -r "$ANTIDOTE" ]]; then
-  source "$ANTIDOTE"
-  antidote load
-fi
+# --- shell behaviour ---
+setopt AUTOCD NOBEEP NUMERIC_GLOB_SORT
+
+# Emacs keybindings. Without this zsh picks vi bindings because EDITOR=nvim,
+# which breaks ^A/^E/^K. (oh-my-zsh used to do this for us.)
+bindkey -e
+
+# --- completion (must run before fzf-tab loads below) ---
+autoload -Uz compinit
+compinit -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+
+# --- pager / gpg ---
+command -v bat >/dev/null 2>&1 && export MANPAGER="bat -l man -p"
+export GPG_TTY=$(tty)
 
 # --- tools ---
 eval "$(starship init zsh)"
@@ -37,13 +38,27 @@ eval "$(zoxide init --cmd cd zsh)"
 source <(fzf --zsh)
 eval "$(atuin init zsh)"
 
-# --- iterm ---
+# --- iterm2 shell integration ---
 [[ -f ~/.iterm2_shell_integration.zsh ]] && source ~/.iterm2_shell_integration.zsh
-export PATH="$HOME/.iterm2:$PATH"
+
+# --- plugins (last: fast-syntax-highlighting must wrap widgets defined above) ---
+ANTIDOTE="$(brew --prefix antidote 2>/dev/null)/share/antidote/antidote.zsh"
+if [[ -r "$ANTIDOTE" ]]; then
+  source "$ANTIDOTE"
+  antidote load
+fi
+
+# --- completions ---
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
 # --- aliases ---
 alias ls='eza --icons --group-directories-first'
 alias ll='eza -l --icons --git'
+alias la='eza -la --icons --git'
 alias lt='eza --tree --icons --level=2'
 alias cat='bat --paging=never'
 alias lg='lazygit'
+alias vim='nvim'
+
+# activate the project venv from anywhere in the repo
+alias va='source bioclima/bin/activate'

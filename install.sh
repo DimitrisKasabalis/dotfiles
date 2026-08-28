@@ -32,7 +32,7 @@ done
 
 # 5. Stow each package
 echo "==> Stowing packages..."
-PACKAGES=(zsh git nvim gh htop claude ssh)
+PACKAGES=(zsh git nvim gh htop claude ssh starship)
 for pkg in "${PACKAGES[@]}"; do
   if [ -d "$DOTFILES_DIR/$pkg" ]; then
     stow --target="$HOME" --restow "$pkg"
@@ -40,7 +40,15 @@ for pkg in "${PACKAGES[@]}"; do
   fi
 done
 
-# 6. Optional: macOS defaults
+# 6. iTerm2: load preferences from this repo
+# Must run while iTerm2 is NOT running, or it overwrites these on quit.
+if [ -d "$DOTFILES_DIR/iterm2" ]; then
+  echo "==> Pointing iTerm2 at $DOTFILES_DIR/iterm2"
+  defaults write com.googlecode.iterm2 PrefsCustomFolder -string "$DOTFILES_DIR/iterm2"
+  defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
+fi
+
+# 7. Optional: macOS defaults
 if [ -f "$DOTFILES_DIR/macos/defaults.sh" ]; then
   read -r -p "Apply macOS defaults? (y/N) " reply
   if [[ "$reply" =~ ^[Yy]$ ]]; then

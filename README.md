@@ -24,8 +24,26 @@ any existing dotfiles, and symlinks each package into `$HOME`.
 | `htop/` | `~/.config/htop/htoprc` |
 | `claude/` | `~/.claude/CLAUDE.md`, `~/.claude/settings.json` |
 | `ssh/`  | `~/.ssh/config` (config only, never keys) |
+| `starship/` | `~/.config/starship.toml` (prompt) |
+| `iterm2/` | iTerm2 prefs — **not stowed**, see below |
 | `macos/defaults.sh` | sensible macOS settings |
 | `Brewfile` | every brew formula, cask, and Mac App Store app |
+
+## iTerm2
+
+`iterm2/` is not a stow package. iTerm2 reads and writes the plist itself:
+*Settings → General → Preferences → Load preferences from a custom folder*,
+pointed at `~/dotfiles/iterm2`. `install.sh` sets this via `defaults write`
+(iTerm2 must be closed at the time, or it overwrites the keys on quit).
+
+iTerm2 rewrites `iterm2/com.googlecode.iterm2.plist` every time it quits, so
+expect the repo to go dirty after each session. That is normal, not drift.
+
+## Gotcha: ZDOTDIR
+
+Do **not** set `ZDOTDIR` in `zsh/.zshenv`. An earlier version pointed it at
+`$XDG_CONFIG_HOME/zsh`, which silently redirected zsh to an unrelated cloned
+config and meant this repo's `.zshrc` never loaded at all.
 
 ## Common tasks
 
@@ -42,7 +60,7 @@ cd ~/dotfiles && stow foo
 cd ~/dotfiles && stow -D foo
 
 # Re-link everything (after pulling changes)
-cd ~/dotfiles && stow --restow zsh git nvim gh htop claude ssh
+cd ~/dotfiles && stow --restow zsh git nvim gh htop claude ssh starship
 ```
 
 ## Never committed
