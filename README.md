@@ -39,6 +39,19 @@ pointed at `~/dotfiles/iterm2`. `install.sh` sets this via `defaults write`
 iTerm2 rewrites `iterm2/com.googlecode.iterm2.plist` every time it quits, so
 expect the repo to go dirty after each session. That is normal, not drift.
 
+If iTerm2 reports *"Failed to load settings from custom directory"*, the folder
+path is wrong. Check it and reset it — quit iTerm2 first, or it will overwrite
+the change on quit. Note the literal `$HOME`; do not use `$DOTFILES_DIR`, which
+is only set inside `install.sh`:
+
+```bash
+defaults read com.googlecode.iterm2 PrefsCustomFolder
+osascript -e 'quit app "iTerm2"'
+defaults write com.googlecode.iterm2 PrefsCustomFolder -string "$HOME/dotfiles/iterm2"
+defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
+open -a iTerm
+```
+
 ## Gotcha: ZDOTDIR
 
 Do **not** set `ZDOTDIR` in `zsh/.zshenv`. An earlier version pointed it at
