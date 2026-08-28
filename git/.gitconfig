@@ -18,7 +18,7 @@
 [core]
 	excludesfile = ~/.gitignore_global
 	editor = nvim
-	pager = less -FRX
+	pager = delta
 
 [color]
 	ui = auto
@@ -46,3 +46,12 @@
 	uncommit = reset --soft HEAD~1
 	wip = !git add -A && git commit -m 'wip'
 	cleanup = !git branch --merged main | grep -v '\\* main' | xargs -n 1 git branch -d
+[fetch]
+	prune = true
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	line-numbers = true
+[merge]
+	conflictstyle = zdiff3

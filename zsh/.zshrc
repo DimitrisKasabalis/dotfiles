@@ -1,40 +1,49 @@
-# Loaded for interactive shells.
+# ~/.zshrc
+# Homebrew PATH is set in ~/.zprofile via `brew shellenv`.
 
-# ---- Bun ----
+# --- fish-like autosuggestions (gray hint from history; press → to accept) ---
+source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+
+# --- Starship prompt ---
+eval "$(starship init zsh)"
+
+# --- convenience: activate the project venv from anywhere in the repo ---
+alias va='source bioclima/bin/activate'
+
+# --- syntax highlighting MUST be sourced last ---
+source /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# bun completions
+[ -s "/Users/dimitriskasampalis/.bun/_bun" ] && source "/Users/dimitriskasampalis/.bun/_bun"
+
+# bun
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
-[ -s "$BUN_INSTALL/_bun" ] && source "$BUN_INSTALL/_bun"
 
-# ---- NVM (lazy-loaded; saves ~300ms on every shell start) ----
-export NVM_DIR="$HOME/.nvm"
-_load_nvm() {
-  unset -f nvm node npm npx
-  [ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && . "/opt/homebrew/opt/nvm/nvm.sh"
-  [ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \
-    . "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"
-}
-nvm()  { _load_nvm; nvm  "$@"; }
-node() { _load_nvm; node "$@"; }
-npm()  { _load_nvm; npm  "$@"; }
-npx()  { _load_nvm; npx  "$@"; }
+# Hermes Agent — ensure ~/.local/bin is on PATH
+export PATH="$HOME/.local/bin:$PATH"
 
-# ---- Rust ----
-[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+# --- plugins ---
+# --- plugins ---
+ANTIDOTE="$(brew --prefix antidote 2>/dev/null)/share/antidote/antidote.zsh"
+if [[ -r "$ANTIDOTE" ]]; then
+  source "$ANTIDOTE"
+  antidote load
+fi
 
-# ---- uv / pipx ($HOME/.local/bin) ----
-[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
+# --- tools ---
+eval "$(starship init zsh)"
+eval "$(zoxide init --cmd cd zsh)"
+source <(fzf --zsh)
+eval "$(atuin init zsh)"
 
-# ---- Aliases ----
-alias ll='ls -lah'
-alias gs='git status -sb'
-alias gco='git checkout'
-alias gp='git pull'
-alias gl='git lg'
-alias dotfiles='cd ~/dotfiles'
-alias brewup='brew update && brew upgrade && brew cleanup'
+# --- iterm ---
+[[ -f ~/.iterm2_shell_integration.zsh ]] && source ~/.iterm2_shell_integration.zsh
+export PATH="$HOME/.iterm2:$PATH"
 
-# ---- History ----
-HISTSIZE=50000
-SAVEHIST=50000
-HISTFILE="$HOME/.zsh_history"
-setopt SHARE_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE EXTENDED_HISTORY HIST_REDUCE_BLANKS
+# --- aliases ---
+alias ls='eza --icons --group-directories-first'
+alias ll='eza -l --icons --git'
+alias lt='eza --tree --icons --level=2'
+alias cat='bat --paging=never'
+alias lg='lazygit'

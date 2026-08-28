@@ -34,3 +34,5 @@ node_modules/
 
 # Claude / per-project AI scratch
 CLAUDE.local.md
+
+**/.claude/settings.local.json
