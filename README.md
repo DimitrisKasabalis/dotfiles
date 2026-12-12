@@ -10,7 +10,7 @@ running when `install.sh` points it at this repo).
 ```bash
 # 1. Homebrew and the GitHub CLI; sign in so the repo can be cloned and pushed
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-eval "$(/opt/homebrew/bin/brew shellenv)"
+eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv)"  # Apple silicon or Intel
 brew install gh && gh auth login
 
 # 2. Clone and install

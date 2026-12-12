@@ -8,7 +8,7 @@ cd "$DOTFILES_DIR"
 if ! command -v brew >/dev/null 2>&1; then
   echo "==> Installing Homebrew..."
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  eval "$(/opt/homebrew/bin/brew shellenv)"
+  eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv)"  # Apple silicon or Intel
 fi
 
 # 2. Brewfile
