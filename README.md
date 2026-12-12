@@ -72,6 +72,10 @@ How it behaves:
   when it runs automatically). Nothing is lost; your commit stays local. Fix
   with `cd ~/dotfiles && git pull --rebase`, keep the version you want,
   `git add` it, `git rebase --continue`, then `dot sync`.
+- **GitHub account**: `dot` always pushes this repo as its owner
+  (DimitrisKasabalis), whichever account is active in `gh`. That account must
+  be signed in to `gh` once per Mac: `gh auth login`, then switch back with
+  `gh auth switch -u <your usual account>`.
 - **Auto-sync** runs as a LaunchAgent (`~/Library/LaunchAgents/local.dotfiles.sync.plist`),
   is silent when all is well, and logs to `~/Library/Logs/dotfiles-sync.log`.
 

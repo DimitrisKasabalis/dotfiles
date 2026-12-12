@@ -57,8 +57,9 @@ brewfile_merge() {
   local bf="$DOTFILES_DIR/Brewfile" dump merged before after
   dump="$(mktemp)"; merged="$(mktemp)"
   [ -f "$bf" ] || : > "$bf"
-  if ! brew bundle dump --describe --force --file="$dump" >/dev/null 2>&1; then
-    warn "brew bundle dump failed; Brewfile left as is."
+  if ! brew bundle dump --describe --force --file="$dump" >/dev/null 2>"$merged"; then
+    warn "brew bundle dump failed; Brewfile left as is. brew said:"
+    tail -n 5 "$merged" | sed 's/^/      /' >&2
     rm -f "$dump" "$merged"
     return 0
   fi
@@ -119,6 +120,51 @@ brewfile_merge() {
   rm -f "$dump" "$merged"
 }
 
+# ---------------------------------------------------------- GitHub account --
+# gh pushes as whichever account is active, for every repo on the Mac. This
+# repo is pushed as its owner instead (DimitrisKasabalis/dotfiles ->
+# DimitrisKasabalis), so another active account doesn't get a 403. Needs that
+# account signed in to gh once: gh auth login (then gh auth switch back).
+repo_owner() {
+  [ -n "${DOTFILES_GH_USER:-}" ] && { echo "$DOTFILES_GH_USER"; return; }
+  git remote get-url origin 2>/dev/null \
+    | sed -nE 's#^(https://([^@/]+@)?github\.com/|git@github\.com:)([^/]+)/.*#\3#p'
+}
+
+# Run a git command that talks to GitHub, as the repo owner when possible.
+git_net() {
+  local owner
+  owner="$(repo_owner)"
+  if [ -n "$owner" ] && command -v gh >/dev/null 2>&1 \
+     && gh auth token --hostname github.com --user "$owner" >/dev/null 2>&1; then
+    DOT_GH_USER="$owner" git -c credential.helper= \
+      -c "credential.helper=$DOTFILES_DIR/bin/dot credential" "$@"
+  else
+    git "$@"
+  fi
+}
+
+# git credential helper (git calls `dot credential get`); answers with the
+# owner's token from gh. Not for interactive use.
+cmd_credential() {
+  cat >/dev/null
+  [ "${1:-}" = get ] && [ -n "${DOT_GH_USER:-}" ] || return 0
+  local tok
+  tok="$(gh auth token --hostname github.com --user "$DOT_GH_USER" 2>/dev/null)" || return 0
+  printf 'username=%s\npassword=%s\n' "$DOT_GH_USER" "$tok"
+}
+
+push_help() {
+  local owner active
+  owner="$(repo_owner)"
+  active="$(gh api user -q .login 2>/dev/null || echo '?')"
+  if [ -n "$owner" ] && ! gh auth token --hostname github.com --user "$owner" >/dev/null 2>&1; then
+    echo "GitHub CLI is signed in as '$active', which can't push to $owner's repo. Sign in as $owner once: gh auth login  (then: gh auth switch -u $active)"
+  else
+    echo "Push failed. Check: gh auth status"
+  fi
+}
+
 # ------------------------------------------------------------ secret check --
 secret_scan() {
   local hits
@@ -171,7 +217,7 @@ cmd_sync() {
   if commit_staged "$msg"; then msg=""; else say "No local changes."; fi
 
   # 2. Bring in the other Mac's changes.
-  git fetch -q origin || die "Can't reach GitHub (offline?). Changes are committed locally; run 'dot sync' again later."
+  git_net fetch -q origin || die "Can't reach GitHub (offline?). Changes are committed locally; run 'dot sync' again later."
   before="$(git rev-parse HEAD)"
   if ! git rebase -q '@{u}' >/dev/null 2>&1; then
     clash="$(git diff --name-only --diff-filter=U | tr '\n' ' ')"
@@ -198,7 +244,7 @@ cmd_sync() {
 
   # 4. Push.
   if [ "$(git rev-list --count '@{u}..HEAD')" -gt 0 ]; then
-    git push -q || die "Push failed. Check 'gh auth status', then run 'dot sync' again."
+    git_net push -q || die "$(push_help) Then run 'dot sync' again. Your commits are safe locally."
     say "Pushed to $(git remote get-url origin)"
   else
     say "GitHub already up to date."
@@ -342,6 +388,7 @@ case "${1:-help}" in
   iterm)    cmd_iterm ;;
   autosync) shift; cmd_autosync "${1:-status}" ;;
   status)   cmd_status ;;
+  credential) shift; cmd_credential ${1+"$@"} ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;
 esac
