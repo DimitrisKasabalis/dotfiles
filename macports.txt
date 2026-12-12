@@ -1,0 +1,24 @@
+# Ports for Intel Macs (MacPorts), one per line; text after the name is a comment.
+# `dot update` installs any that are missing; `dot sync` adds ports you install
+# by hand with `sudo port install`. Delete a line to stop installing it.
+# Apple silicon Macs use the Brewfile instead.
+
+# --- needed by these dotfiles
+gh            git sign-in to GitHub, used by git and dot
+stow          links the config packages into $HOME
+git-delta     git pager (core.pager = delta)
+neovim        git editor (core.editor = nvim)
+fzf           .zshrc and the fzf-tab plugin
+zoxide        .zshrc: smarter cd
+atuin         .zshrc: shell history
+
+# --- everyday tools from the Brewfile
+bat
+eza
+ripgrep
+fd
+jq
+tmux
+lazygit
+htop
+direnv

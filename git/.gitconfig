@@ -60,11 +60,11 @@
 # `*.plist diff=plist` rule in this repo's .gitattributes.
 [diff "plist"]
 	textconv = plutil -convert xml1 -o -
-# GitHub sign-in through gh, on Apple silicon (/opt/homebrew) and Intel (/usr/local) Macs.
+# GitHub sign-in through gh: Homebrew (/opt/homebrew, /usr/local) or MacPorts (/opt/local).
 # Don't run `gh auth setup-git`: it rewrites these lines with one Mac's gh path.
 [credential "https://github.com"]
 	helper =
-	helper = "!f() { for g in /opt/homebrew/bin/gh /usr/local/bin/gh; do [ -x \"$g\" ] && exec \"$g\" auth git-credential \"$@\"; done; }; f"
+	helper = "!f() { for g in /opt/homebrew/bin/gh /usr/local/bin/gh /opt/local/bin/gh; do [ -x \"$g\" ] && exec \"$g\" auth git-credential \"$@\"; done; }; f"
 [credential "https://gist.github.com"]
 	helper =
-	helper = "!f() { for g in /opt/homebrew/bin/gh /usr/local/bin/gh; do [ -x \"$g\" ] && exec \"$g\" auth git-credential \"$@\"; done; }; f"
+	helper = "!f() { for g in /opt/homebrew/bin/gh /usr/local/bin/gh /opt/local/bin/gh; do [ -x \"$g\" ] && exec \"$g\" auth git-credential \"$@\"; done; }; f"

@@ -10,7 +10,7 @@ running when `install.sh` points it at this repo).
 ```bash
 # 1. Homebrew and the GitHub CLI; sign in so the repo can be cloned and pushed
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv)"  # Apple silicon or Intel
+eval "$(/opt/homebrew/bin/brew shellenv)"
 brew install gh && gh auth login
 
 # 2. Clone and install
@@ -28,6 +28,25 @@ dotfiles, symlinks each package into `$HOME`, puts the `dot` command in
 Then open iTerm2 once and set *Settings → General → Settings → Save changes*
 to **Automatically**, so every settings change lands in the repo straight away.
 
+### Intel Mac (MacPorts)
+
+Homebrew's installer refuses Intel Macs since Homebrew 7 (September 2026), so
+Intel Macs use [MacPorts](https://www.macports.org/install.php) and
+`macports.txt` instead of the `Brewfile`:
+
+```bash
+xcode-select --install                      # git and compilers
+# install the MacPorts .pkg for your macOS version, then open a new terminal
+sudo port -N install gh && gh auth login     # sign in as DimitrisKasabalis
+gh repo clone DimitrisKasabalis/dotfiles ~/dotfiles
+cd ~/dotfiles && ./install.sh               # asks for your password for `port`
+~/dotfiles/bin/dot autosync on
+```
+
+MacPorts has no powerlevel10k or antidote, so `dot packages` clones both into
+`~/.local/share`, and `.zshrc` falls back to them when Homebrew isn't there.
+Install iTerm2 from <https://iterm2.com/downloads.html>.
+
 ## Layout
 
 | package | what it manages |
@@ -37,7 +56,8 @@ to **Automatically**, so every settings change lands in the repo straight away.
 | `starship/` | `~/.config/starship.toml` (unused since the switch to powerlevel10k) |
 | `iterm2/` | iTerm2 settings — **not stowed**, see below |
 | `macos/defaults.sh` | sensible macOS settings |
-| `Brewfile` | every brew formula, cask, Mac App Store app and VS Code extension |
+| `Brewfile` | every brew formula, cask, Mac App Store app and VS Code extension (Apple silicon) |
+| `macports.txt` | the ports to install on Intel Macs (MacPorts) |
 | `bin/dot` | the sync command — **not stowed**, see below |
 
 Planned but not added yet: `nvim/`, `gh/` (config only, never `hosts.yml`),
@@ -48,7 +68,8 @@ Planned but not added yet: `nvim/`, `gh/` (config only, never `hosts.yml`),
 ```bash
 dot sync            # commit this Mac's changes, pull the other Mac's, push
 dot sync -m "msg"   # same, with your own commit message
-dot update          # sync, re-link packages, install Brewfile entries missing here
+dot update          # sync, re-link, install packages missing on this Mac
+dot packages        # just install missing packages (Brewfile or macports.txt)
 dot status          # what changed, last commit, auto-sync state
 dot autosync on     # run `dot sync` every day at 18:07 (off: dot autosync off)
 dot link            # re-create the symlinks (after adding a package)
@@ -61,6 +82,9 @@ How it behaves:
   them. When settings arrive from the other Mac while iTerm2 is open, `dot`
   tells you to quit and reopen it. Do that before changing any setting, or
   iTerm2 writes its old settings back over the new ones.
+- **Brewfile / macports.txt**: each Mac keeps the list for its package
+  manager. On Intel, `dot sync` adds ports you installed with
+  `sudo port install` to `macports.txt` the same way.
 - **Brewfile**: `dot sync` adds whatever is installed on this Mac and never
   removes anything, so the two Macs don't undo each other. To drop a package
   everywhere, delete its line (and the comment above it) from the `Brewfile`

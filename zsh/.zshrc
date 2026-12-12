@@ -39,17 +39,17 @@ command -v bat >/dev/null 2>&1 && export MANPAGER="bat -l man -p"
 export GPG_TTY=$(tty)
 
 # --- tools ---
-source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
+for _p in "${HOMEBREW_PREFIX:-/opt/homebrew}/share/powerlevel10k" "$HOME/.local/share/powerlevel10k"; do [[ -r $_p/powerlevel10k.zsh-theme ]] && { source "$_p/powerlevel10k.zsh-theme"; break; }; done; unset _p
 [[ -f ~/.p10k.zsh ]] && source ~/.p10k.zsh
-eval "$(zoxide init --cmd cd zsh)"
-source <(fzf --zsh)
-eval "$(atuin init zsh)"
+(( $+commands[zoxide] )) && eval "$(zoxide init --cmd cd zsh)"
+(( $+commands[fzf] )) && source <(fzf --zsh)
+(( $+commands[atuin] )) && eval "$(atuin init zsh)"
 
 # --- iterm2 shell integration ---
 [[ -f ~/.iterm2_shell_integration.zsh ]] && source ~/.iterm2_shell_integration.zsh
 
 # --- plugins (last: fast-syntax-highlighting must wrap widgets defined above) ---
-ANTIDOTE="$(brew --prefix antidote 2>/dev/null)/share/antidote/antidote.zsh"
+ANTIDOTE="$(brew --prefix antidote 2>/dev/null)/share/antidote/antidote.zsh"; [[ -r $ANTIDOTE ]] || ANTIDOTE="$HOME/.local/share/antidote/antidote.zsh"
 if [[ -r "$ANTIDOTE" ]]; then
   source "$ANTIDOTE"
   antidote load

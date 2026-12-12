@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # dot — keep ~/dotfiles in sync between Macs.
 #
-#   dot sync [-m "msg"]   pick up local changes (iTerm2, Brewfile, configs),
+#   dot sync [-m "msg"]   pick up local changes (iTerm2, package list, configs),
 #                         commit, pull the other Mac's changes, push to GitHub
-#   dot update            sync, then re-link packages and install anything in
-#                         the Brewfile that is missing on this Mac
+#   dot update            sync, then re-link and install missing packages
+#   dot packages          install what's in the Brewfile (Apple silicon) or
+#                         macports.txt (Intel) but missing on this Mac
 #   dot link              (re)create the stow symlinks and the `dot` command
 #   dot iterm             point iTerm2 at ~/dotfiles/iterm2 (quit iTerm2 first)
 #   dot autosync on|off   run `dot sync` automatically every day at 18:07
 #   dot status            what's changed, last sync, auto-sync state
 #
-# Written for macOS's stock /bin/bash 3.2, so it also works on a fresh Mac
-# before Homebrew is installed.
+# Written for macOS's stock /bin/bash 3.2, so it also works on a fresh Mac.
+# Apple silicon Macs use Homebrew + Brewfile; Intel Macs use MacPorts +
+# macports.txt (Homebrew's installer refuses Intel since Homebrew 7).
 set -euo pipefail
 
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
@@ -22,8 +24,8 @@ LOG="$HOME/Library/Logs/dotfiles-sync.log"
 NOT_STOWED="iterm2 macos bin"
 AUTO=0
 
-# launchd starts jobs with a bare PATH; make brew, gh and stow findable.
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# launchd starts jobs with a bare PATH; make brew/port, gh and stow findable.
+export PATH="/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/opt/local/sbin:$PATH"
 
 say()  { printf '==> %s\n' "$*"; }
 warn() { printf '!!  %s\n' "$*" >&2; }
@@ -50,10 +52,6 @@ lock() {
 # Instead, add whatever is new here and never remove anything. To drop a
 # package from every Mac, delete its line from the Brewfile by hand.
 brewfile_merge() {
-  if ! command -v brew >/dev/null 2>&1; then
-    warn "brew not found; Brewfile left as is."
-    return 0
-  fi
   local bf="$DOTFILES_DIR/Brewfile" dump merged before after
   dump="$(mktemp)"; merged="$(mktemp)"
   [ -f "$bf" ] || : > "$bf"
@@ -118,6 +116,96 @@ brewfile_merge() {
     fi
   fi
   rm -f "$dump" "$merged"
+}
+
+# ------------------------------------------------------- MacPorts (Intel) --
+# Same idea as the Brewfile: macports.txt lists the ports wanted on Intel
+# Macs. `dot sync` adds ports you installed by hand and never removes any;
+# delete a line to stop installing it. Text after a port name is a comment.
+macports_list() { grep -v '^[[:space:]]*#' "$DOTFILES_DIR/macports.txt" 2>/dev/null | awk 'NF{print $1}'; }
+
+macports_merge() {
+  local list="$DOTFILES_DIR/macports.txt" have requested p added=0
+  [ -f "$list" ] || printf '# Ports for Intel Macs (MacPorts); one per line.\n' > "$list"
+  have="$(macports_list)"
+  requested="$(port -q echo requested 2>/dev/null | awk 'NF{print $1}' | sort -u)" || return 0
+  for p in $requested; do
+    if ! printf '%s\n' "$have" | grep -qxF "$p"; then
+      echo "$p" >> "$list"
+      added=$((added + 1))
+    fi
+  done
+  if [ "$added" -gt 0 ]; then say "macports.txt: added $added port(s) installed on this Mac."; fi
+  return 0
+}
+
+macports_install() {
+  local p missing="" failed=""
+  for p in $(macports_list); do
+    port -q installed "$p" 2>/dev/null | grep -q active || missing="$missing $p"
+  done
+  if [ -z "$missing" ]; then
+    say "All ports in macports.txt are installed."
+    return 0
+  fi
+  say "Installing ports (sudo asks for your Mac password):$missing"
+  for p in $missing; do
+    sudo port -N install "$p" || failed="$failed $p"
+  done
+  [ -z "$failed" ] || warn "These ports failed to install:$failed"
+}
+
+# Shell pieces Homebrew provides on Apple silicon but MacPorts doesn't;
+# .zshrc looks for them in ~/.local/share when Homebrew isn't there.
+git_extras() {
+  local spec name url d
+  for spec in "powerlevel10k https://github.com/romkatv/powerlevel10k.git" \
+              "antidote https://github.com/mattmc3/antidote.git"; do
+    name="${spec%% *}"; url="${spec#* }"; d="$HOME/.local/share/$name"
+    if [ -d "$d/.git" ]; then
+      git -C "$d" pull -q --ff-only || warn "Couldn't update $name in $d"
+    else
+      mkdir -p "$HOME/.local/share"
+      if git clone -q --depth=1 "$url" "$d"; then say "Installed $name in $d"; else warn "Couldn't clone $name"; fi
+    fi
+  done
+}
+
+# Which package list this Mac maintains.
+pkg_file() {
+  if command -v brew >/dev/null 2>&1; then echo Brewfile
+  elif command -v port >/dev/null 2>&1; then echo macports.txt
+  fi
+}
+
+pkg_merge() {
+  case "$(pkg_file)" in
+    Brewfile)     brewfile_merge ;;
+    macports.txt) macports_merge ;;
+    *) warn "No Homebrew or MacPorts on this Mac; package lists left as they are." ;;
+  esac
+}
+
+cmd_packages() {
+  cd "$DOTFILES_DIR"
+  case "$(pkg_file)" in
+    Brewfile)
+      say "Installing Brewfile entries missing on this Mac..."
+      brew bundle install --file="$DOTFILES_DIR/Brewfile" --no-upgrade \
+        || warn "Some Brewfile entries failed to install; see above."
+      ;;
+    macports.txt)
+      macports_install
+      git_extras
+      ;;
+    *)
+      warn "No Homebrew or MacPorts on this Mac; only cloning the shell extras."
+      git_extras
+      ;;
+  esac
+  if [ ! -d /Applications/iTerm.app ] && [ "$(pkg_file)" != Brewfile ]; then
+    warn "iTerm2 isn't installed. Get it from https://iterm2.com/downloads.html"
+  fi
 }
 
 # ---------------------------------------------------------- GitHub account --
@@ -196,7 +284,7 @@ commit_staged() {
 
 # ------------------------------------------------------------------ sync --
 cmd_sync() {
-  local msg="" before clash
+  local msg="" before clash pf
   while [ $# -gt 0 ]; do
     case "$1" in
       -m) [ $# -ge 2 ] || die "-m needs a message"; msg="$2"; shift 2 ;;
@@ -233,14 +321,15 @@ cmd_sync() {
       say "Pulled iTerm2 settings from your other Mac."
     fi
   fi
-  if ! git diff --quiet "$before" HEAD -- Brewfile; then
-    say "The Brewfile has new entries from your other Mac. Run 'dot update' to install them here."
+  pf="$(pkg_file)"
+  if [ -n "$pf" ] && ! git diff --quiet "$before" HEAD -- "$pf"; then
+    say "$pf has new entries from your other Mac. Run 'dot update' to install them here."
   fi
 
-  # 3. Add packages installed on this Mac, on top of the latest Brewfile, so
-  #    both Macs adding packages never collide.
-  brewfile_merge
-  commit_staged "${msg:-Brewfile: add packages installed on $(host_name)}" || true
+  # 3. Add packages installed on this Mac, on top of the latest package list,
+  #    so both Macs adding packages never collide.
+  pkg_merge
+  commit_staged "${msg:-${pf:-Packages}: add packages installed on $(host_name)}" || true
 
   # 4. Push.
   if [ "$(git rev-list --count '@{u}..HEAD')" -gt 0 ]; then
@@ -327,7 +416,7 @@ cmd_autosync() {
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>
-    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <string>/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/opt/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>DOTFILES_DIR</key>
     <string>$DOTFILES_DIR</string>
   </dict>
@@ -372,19 +461,16 @@ cmd_status() {
 cmd_update() {
   cmd_sync ${1+"$@"}
   cmd_link
-  if command -v brew >/dev/null 2>&1; then
-    say "Installing Brewfile entries missing on this Mac..."
-    brew bundle install --file="$DOTFILES_DIR/Brewfile" --no-upgrade \
-      || warn "Some Brewfile entries failed to install; see above."
-  fi
+  cmd_packages
 }
 
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
 
 case "${1:-help}" in
   sync)     shift; cmd_sync ${1+"$@"} ;;
   update)   shift; cmd_update ${1+"$@"} ;;
   link)     cmd_link ;;
+  packages) cmd_packages ;;
   iterm)    cmd_iterm ;;
   autosync) shift; cmd_autosync "${1:-status}" ;;
   status)   cmd_status ;;

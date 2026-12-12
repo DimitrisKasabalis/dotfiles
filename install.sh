@@ -4,21 +4,31 @@ set -euo pipefail
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
 cd "$DOTFILES_DIR"
 
-# 1. Homebrew
-if ! command -v brew >/dev/null 2>&1; then
-  echo "==> Installing Homebrew..."
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv)"  # Apple silicon or Intel
+# 1. Package manager: Homebrew on Apple silicon, MacPorts on Intel.
+#    (Homebrew's installer refuses Intel Macs since Homebrew 7, Sept 2026.)
+if [ "$(uname -m)" = arm64 ]; then
+  if ! command -v brew >/dev/null 2>&1; then
+    echo "==> Installing Homebrew..."
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+  fi
+else
+  export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
+  if ! command -v port >/dev/null 2>&1; then
+    echo "!! Intel Mac: install MacPorts first (https://www.macports.org/install.php),"
+    echo "   then run ./install.sh again."
+    exit 1
+  fi
 fi
 
-# 2. Brewfile
-if [ -f "$DOTFILES_DIR/Brewfile" ]; then
-  echo "==> Installing Brewfile (this can take a while)..."
-  brew bundle --file="$DOTFILES_DIR/Brewfile"
+# 2-3. Packages, including stow: Brewfile (Homebrew) or macports.txt (MacPorts),
+#      plus powerlevel10k and antidote from GitHub on MacPorts Macs.
+echo "==> Installing packages (this can take a while)..."
+"$DOTFILES_DIR/bin/dot" packages
+if ! command -v stow >/dev/null 2>&1; then
+  echo "!! stow isn't installed, so the configs can't be linked. Install it and re-run."
+  exit 1
 fi
-
-# 3. Stow
-command -v stow >/dev/null 2>&1 || brew install stow
 
 # 4. Backup any conflicting files (so stow doesn't refuse)
 BACKUP="$HOME/.dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
