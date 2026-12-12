@@ -59,3 +59,7 @@ gh/hosts.yml
 # --- Stow ---
 .stow-local-ignore
 .git-credentials
+
+# --- Claude Code: login and per-project local settings
+**/.credentials.json
+**/settings.local.json

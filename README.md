@@ -57,15 +57,20 @@ Install iTerm2 from <https://iterm2.com/downloads.html>.
 | `zsh/`  | `.zshrc`, `.zprofile`, `.zshenv`, `.p10k.zsh`, `.zsh_plugins.txt` |
 | `git/`  | `.gitconfig`, `.gitignore_global` |
 | `nvim/` | your part of Neovim: `~/.config/nvim/lua/user` (see below) |
-| `starship/` | `~/.config/starship.toml` (unused since the switch to powerlevel10k) |
+| `tmux/` | `~/.tmux.conf`; `dot` installs tpm, then press prefix + I in tmux for the plugins |
+| `atuin/` | `~/.config/atuin/config.toml` (shell history settings, not the history) |
+| `gh/` | `~/.config/gh/config.yml` (settings and aliases; `hosts.yml` with the login never) |
+| `claude/` | `~/.claude/settings.json` for Claude Code (no tokens, see below) |
 | `iterm2/` | iTerm2 settings — **not stowed**, see below |
 | `macos/defaults.sh` | sensible macOS settings |
 | `Brewfile` | every brew formula, cask, Mac App Store app and VS Code extension (Apple silicon) |
 | `macports.txt` | the ports to install on Intel Macs (MacPorts) |
 | `bin/dot` | the sync command — **not stowed**, see below |
 
-Planned but not added yet: `gh/` (config only, never `hosts.yml`),
-`htop/`, `claude/`, `ssh/` (config only, never keys).
+Not added yet: `htop/`, `ssh/` (config only, never keys).
+
+`dot link` sets aside any real file that sits where a link should go, as
+`<name>.pre-dotfiles` next to it, and removes links to files deleted from the repo.
 
 ## Keeping both Macs in sync: `dot`
 
@@ -145,6 +150,13 @@ Update nvimdots itself on each Mac with:
 ```bash
 git -C ~/.config/nvim checkout lazy-lock.json && git -C ~/.config/nvim pull
 ```
+
+## Claude Code
+
+`claude/.claude/settings.json` is shared: model, plugins, marketplaces,
+permissions and the Stop hook (it runs only if that skill is installed on the
+Mac). Never put tokens in it. MCP servers that need a token are added per Mac
+with `claude mcp add …`, which stores them in `~/.claude.json`, outside this repo.
 
 ## Gotcha: ZDOTDIR
 
