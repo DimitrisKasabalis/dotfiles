@@ -23,6 +23,10 @@ LOG="$HOME/Library/Logs/dotfiles-sync.log"
 # Top-level folders that are not stow packages.
 NOT_STOWED="iterm2 macos bin"
 AUTO=0
+# Neovim is the nvimdots distribution, cloned on each Mac; the repo holds only
+# your own part of it (nvim/.config/nvim/lua/user), linked into the clone.
+NVIMDOTS_URL="${NVIMDOTS_URL:-https://github.com/ayamir/nvimdots.git}"
+NVIMDOTS_BRANCH="0.11"
 
 # launchd starts jobs with a bare PATH; make brew/port, gh and stow findable.
 export PATH="/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/opt/local/sbin:$PATH"
@@ -344,6 +348,29 @@ cmd_sync() {
 }
 
 # ------------------------------------------------------------------ link --
+# Make sure ~/.config/nvim is an nvimdots clone before linking your
+# lua/user folder into it. Returns 1 (skip the nvim package) if it can't be.
+nvim_base() {
+  local d="$HOME/.config/nvim"
+  if [ ! -e "$d" ]; then
+    mkdir -p "$HOME/.config"
+    if git clone -q --branch "$NVIMDOTS_BRANCH" "$NVIMDOTS_URL" "$d"; then
+      say "Installed nvimdots ($NVIMDOTS_BRANCH) in $d"
+    else
+      warn "Couldn't clone nvimdots; skipped linking your Neovim settings."
+      return 1
+    fi
+  fi
+  if ! git -C "$d" remote get-url origin 2>/dev/null | grep -q 'nvimdots'; then
+    warn "$d isn't an nvimdots clone, so your Neovim settings weren't linked. Move it aside and run 'dot link'."
+    return 1
+  fi
+  if [ -d "$d/lua/user" ] && [ ! -L "$d/lua/user" ]; then
+    warn "$d/lua/user is a real folder, so your settings from the repo weren't linked. Move it aside and run 'dot link'."
+    return 1
+  fi
+}
+
 cmd_link() {
   cd "$DOTFILES_DIR"
   mkdir -p "$HOME/.local/bin"
@@ -360,6 +387,7 @@ cmd_link() {
   for d in */; do
     pkg="${d%/}"
     case " $NOT_STOWED " in *" $pkg "*) continue ;; esac
+    if [ "$pkg" = nvim ] && ! nvim_base; then continue; fi
     if stow --dir="$DOTFILES_DIR" --target="$HOME" --restow "$pkg" 2>/dev/null; then
       echo "    linked $pkg"
     else

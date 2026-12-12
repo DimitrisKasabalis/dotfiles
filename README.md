@@ -56,6 +56,7 @@ Install iTerm2 from <https://iterm2.com/downloads.html>.
 |---------|-----------------|
 | `zsh/`  | `.zshrc`, `.zprofile`, `.zshenv`, `.p10k.zsh`, `.zsh_plugins.txt` |
 | `git/`  | `.gitconfig`, `.gitignore_global` |
+| `nvim/` | your part of Neovim: `~/.config/nvim/lua/user` (see below) |
 | `starship/` | `~/.config/starship.toml` (unused since the switch to powerlevel10k) |
 | `iterm2/` | iTerm2 settings — **not stowed**, see below |
 | `macos/defaults.sh` | sensible macOS settings |
@@ -63,7 +64,7 @@ Install iTerm2 from <https://iterm2.com/downloads.html>.
 | `macports.txt` | the ports to install on Intel Macs (MacPorts) |
 | `bin/dot` | the sync command — **not stowed**, see below |
 
-Planned but not added yet: `nvim/`, `gh/` (config only, never `hosts.yml`),
+Planned but not added yet: `gh/` (config only, never `hosts.yml`),
 `htop/`, `claude/`, `ssh/` (config only, never keys).
 
 ## Keeping both Macs in sync: `dot`
@@ -129,6 +130,20 @@ osascript -e 'quit app "iTerm2"'
 defaults write com.googlecode.iterm2 PrefsCustomFolder -string "$HOME/dotfiles/iterm2"
 defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
 open -a iTerm
+```
+
+## Neovim
+
+`~/.config/nvim` is the [nvimdots](https://github.com/ayamir/nvimdots)
+distribution (branch `0.11`), cloned on each Mac, not stored here. nvimdots
+keeps personal settings in `lua/user/`, and that folder is all this repo holds:
+`dot link` clones nvimdots if `~/.config/nvim` doesn't exist yet, then links
+`lua/user` into it. Plugins install the first time you open `nvim`.
+
+Update nvimdots itself on each Mac with:
+
+```bash
+git -C ~/.config/nvim checkout lazy-lock.json && git -C ~/.config/nvim pull
 ```
 
 ## Gotcha: ZDOTDIR
