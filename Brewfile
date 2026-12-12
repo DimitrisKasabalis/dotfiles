@@ -2,6 +2,7 @@ tap "ethereum/ethereum"
 tap "multica-ai/tap"
 tap "stripe/stripe-cli"
 tap "supabase/tap"
+tap "achannarasappa/tap", "https://github.com/achannarasappa/tap.git"
 # Plugin manager for zsh, inspired by antigen and antibody
 brew "antidote"
 # Improved shell history for zsh, bash, fish and nushell
@@ -126,6 +127,60 @@ brew "zsh-history-substring-search"
 brew "zsh-syntax-highlighting"
 # Better and friendly vi(vim) mode plugin for ZSH
 brew "zsh-vi-mode"
+# Simple, modern, secure file encryption
+brew "age"
+# Code searching, linting, rewriting
+brew "ast-grep"
+# Resource monitor. C++ version and continuation of bashtop and bpytop
+brew "btop"
+# Securely send things from one computer to another
+brew "croc"
+# Diff that understands syntax
+brew "difftastic"
+# Load/unload environment variables based on $PWD
+brew "direnv"
+# Disk Usage/Free Utility - a better 'df' alternative
+brew "duf"
+# More intuitive version of du in rust
+brew "dust"
+# Command-line tool for generating regular expressions
+brew "grex"
+# Tool for glamorous shell scripts
+brew "gum"
+# Easy, fast, and beautiful database client for the terminal
+brew "harlequin"
+# Command-line benchmarking tool
+brew "hyperfine"
+# Command-line pager for JSON data
+brew "jless"
+# Handy way to save and run project-specific commands
+brew "just"
+# Kubernetes CLI To Manage Your Clusters In Style!
+brew "k9s"
+# Lazier way to manage everything docker
+brew "lazydocker"
+# Curses-based tool for viewing and analyzing log files
+brew "lnav"
+# Like sed, awk, cut, join & sort for name-indexed data such as CSV
+brew "miller"
+# RSS/Atom feed reader for text terminals
+brew "newsboat"
+# Statically typed programming language for scientific computations
+brew "numbat"
+# Tools for and transforming and inspecting PDF files
+brew "qpdf"
+# Simplified and community-driven man pages
+brew "tldr"
+# Your CLI home video recorder
+brew "vhs"
+# Terminal spreadsheet multitool for discovering and arranging data
+brew "visidata"
+# Execute commands when watched files change
+brew "watchexec"
+# Port of OpenAI's Whisper model in C/C++
+brew "whisper.cpp"
+# Process YAML, JSON, XML, CSV and properties documents from the CLI
+brew "yq"
 # View, print, and comment on PDF documents
 cask "adobe-acrobat-reader"
 # Chromium based browser
@@ -175,6 +230,10 @@ cask "wezterm"
 cask "zoom"
 # Collect, organise, cite, and share research sources
 cask "zotero"
+# Write, edit, and chat about your code with AI
+cask "grok-build-app"
+# File archiver
+cask "keka"
 vscode "anthropic.claude-code"
 vscode "codeium.codeium"
 vscode "codexbuild.codex-build"
@@ -219,6 +278,9 @@ vscode "tintinweb.vscode-solidity-language"
 vscode "tomoki1207.pdf"
 vscode "vscodevim.vim"
 vscode "yzhang.markdown-all-in-one"
+vscode "google.google-antigravity"
+vscode "mechatroner.rainbow-csv"
+vscode "openai.codex-audio"
 go "golang.org/x/tools/cmd/callgraph"
 go "github.com/go-delve/delve/cmd/dlv"
 go "github.com/davidrjenni/reftools/cmd/fillswitch"
@@ -242,3 +304,19 @@ go "github.com/tmc/json-to-struct"
 go "go.uber.org/mock/mockgen"
 go "github.com/kyoh86/richgo"
 uv "claude-swap"
+uv "manim"
+uv "openbb-cli"
+uv "skillspector[mcp]", source: "git+https://github.com/NVIDIA/skillspector.git"
+uv "specify-cli", source: "git+https://github.com/github/spec-kit.git@v1.0.8"
+cargo "fnm"
+cargo "tree-sitter-cli"
+npm "@google/gemini-cli"
+npm "@mermaid-js/mermaid-cli"
+npm "@openai/codex"
+npm "@shopify/cli"
+npm "claude-flow"
+npm "decktape"
+npm "nemoclaw"
+npm "openclaw"
+npm "strip-ansi-cli"
+npm "vercel"
