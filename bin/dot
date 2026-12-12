@@ -171,9 +171,12 @@ git_extras() {
   done
 }
 
-# Which package list this Mac maintains.
+# Which package list this Mac maintains. Intel Macs use MacPorts whenever it
+# is installed, even if an old Homebrew is still there: Homebrew stops running
+# on Intel in Sept 2027, and its installs there shouldn't flow into the Brewfile.
 pkg_file() {
-  if command -v brew >/dev/null 2>&1; then echo Brewfile
+  if [ "$(uname -m)" != arm64 ] && command -v port >/dev/null 2>&1; then echo macports.txt
+  elif command -v brew >/dev/null 2>&1; then echo Brewfile
   elif command -v port >/dev/null 2>&1; then echo macports.txt
   fi
 }

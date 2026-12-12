@@ -43,6 +43,9 @@ cd ~/dotfiles && ./install.sh               # asks for your password for `port`
 ~/dotfiles/bin/dot autosync on
 ```
 
+If an old Homebrew is still installed on the Intel Mac, `dot` ignores it there
+and uses MacPorts; MacPorts also comes first on that Mac's PATH.
+
 MacPorts has no powerlevel10k or antidote, so `dot packages` clones both into
 `~/.local/share`, and `.zshrc` falls back to them when Homebrew isn't there.
 Install iTerm2 from <https://iterm2.com/downloads.html>.
