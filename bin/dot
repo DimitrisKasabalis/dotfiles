@@ -1,0 +1,347 @@
+#!/usr/bin/env bash
+# dot — keep ~/dotfiles in sync between Macs.
+#
+#   dot sync [-m "msg"]   pick up local changes (iTerm2, Brewfile, configs),
+#                         commit, pull the other Mac's changes, push to GitHub
+#   dot update            sync, then re-link packages and install anything in
+#                         the Brewfile that is missing on this Mac
+#   dot link              (re)create the stow symlinks and the `dot` command
+#   dot iterm             point iTerm2 at ~/dotfiles/iterm2 (quit iTerm2 first)
+#   dot autosync on|off   run `dot sync` automatically every day at 18:07
+#   dot status            what's changed, last sync, auto-sync state
+#
+# Written for macOS's stock /bin/bash 3.2, so it also works on a fresh Mac
+# before Homebrew is installed.
+set -euo pipefail
+
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
+AGENT_LABEL="local.dotfiles.sync"
+AGENT_PLIST="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
+LOG="$HOME/Library/Logs/dotfiles-sync.log"
+# Top-level folders that are not stow packages.
+NOT_STOWED="iterm2 macos bin"
+AUTO=0
+
+# launchd starts jobs with a bare PATH; make brew, gh and stow findable.
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+say()  { printf '==> %s\n' "$*"; }
+warn() { printf '!!  %s\n' "$*" >&2; }
+notify() {
+  [ "$AUTO" = 1 ] || return 0
+  local m
+  m="$(printf '%s' "$1" | tr '"' "'")"
+  osascript -e "display notification \"$m\" with title \"dotfiles\"" >/dev/null 2>&1 || true
+}
+die() { warn "$*"; notify "$*"; exit 1; }
+
+host_name() { scutil --get ComputerName 2>/dev/null || hostname -s; }
+
+lock() {
+  LOCKDIR="$DOTFILES_DIR/.git/dot.lock"
+  mkdir "$LOCKDIR" 2>/dev/null \
+    || die "Another 'dot' run is in progress. If not, remove $LOCKDIR"
+  trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+}
+
+# ---------------------------------------------------------------- Brewfile --
+# `brew bundle dump` only knows what is installed on *this* Mac, so dumping
+# straight over the Brewfile on two Macs makes it flip back and forth.
+# Instead, add whatever is new here and never remove anything. To drop a
+# package from every Mac, delete its line from the Brewfile by hand.
+brewfile_merge() {
+  if ! command -v brew >/dev/null 2>&1; then
+    warn "brew not found; Brewfile left as is."
+    return 0
+  fi
+  local bf="$DOTFILES_DIR/Brewfile" dump merged before after
+  dump="$(mktemp)"; merged="$(mktemp)"
+  [ -f "$bf" ] || : > "$bf"
+  if ! brew bundle dump --describe --force --file="$dump" >/dev/null 2>&1; then
+    warn "brew bundle dump failed; Brewfile left as is."
+    rm -f "$dump" "$merged"
+    return 0
+  fi
+  awk -v existing="$bf" '
+    function kind(l,  t) { t = l; sub(/ .*/, "", t); return t }
+    function key(l,  n) {
+      n = l
+      if (match(l, /"[^"]*"/)) n = substr(l, RSTART, RLENGTH)
+      return kind(l) " " n
+    }
+    # Pass 1: the Brewfile in the repo. Keep its order; drop duplicate
+    # entries (and their comment) that a union merge may have left behind.
+    FILENAME == existing {
+      if ($0 ~ /^#/) { buf[++nb] = $0; next }
+      if ($0 ~ /^[a-z_]+ "/) {
+        if (key($0) in have) { nb = 0; next }
+        have[key($0)] = 1
+      }
+      for (b = 1; b <= nb; b++) lines[++n] = buf[b]
+      nb = 0
+      lines[++n] = $0
+      if ($0 ~ /^[a-z_]+ "/) last[kind($0)] = n
+      next
+    }
+    # Pass 2: fresh dump from this Mac. Collect entries not in the Brewfile.
+    FNR == 1 { for (b = 1; b <= nb; b++) lines[++n] = buf[b]; nb = 0 }
+    /^#/ { cmt = cmt $0 "\n"; next }
+    /^[a-z_]+ "/ {
+      if (!(key($0) in have)) {
+        k = kind($0)
+        if (!(k in add)) order[++nk] = k
+        add[k] = add[k] cmt $0 "\n"
+        have[key($0)] = 1
+      }
+      cmt = ""; next
+    }
+    { cmt = "" }
+    END {
+      for (i = 1; i <= n; i++) {
+        print lines[i]
+        for (k in last)
+          if (last[k] == i && (k in add)) { printf "%s", add[k]; done[k] = 1 }
+      }
+      for (j = 1; j <= nk; j++)
+        if (!(order[j] in done)) printf "%s", add[order[j]]
+    }
+  ' "$bf" "$dump" > "$merged"
+  if ! cmp -s "$bf" "$merged"; then
+    before="$(grep -c '^[a-z_]* "' "$bf" || true)"
+    after="$(grep -c '^[a-z_]* "' "$merged" || true)"
+    cat "$merged" > "$bf"
+    if [ "$after" -gt "$before" ]; then
+      say "Brewfile: added $((after - before)) package(s) installed on this Mac."
+    else
+      say "Brewfile: tidied duplicate entries."
+    fi
+  fi
+  rm -f "$dump" "$merged"
+}
+
+# ------------------------------------------------------------ secret check --
+secret_scan() {
+  local hits
+  hits="$(git diff --cached -U0 --no-ext-diff --no-textconv \
+    | grep -E '^\+' \
+    | grep -E 'ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abposr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+    || true)"
+  if [ -n "$hits" ]; then
+    git reset -q
+    die "Possible secret in the changes, nothing committed. Check: cd ~/dotfiles && git diff"
+  fi
+}
+
+# Stage everything and commit it. Returns 1 if there was nothing to commit.
+commit_staged() {
+  local msg="$1" files
+  git add -A
+  if git diff --cached --quiet; then
+    return 1
+  fi
+  secret_scan
+  if [ -z "$msg" ]; then
+    files="$(git diff --cached --name-only | tr '\n' ' ')"
+    msg="sync from $(host_name): ${files% }"
+  fi
+  git commit -q -m "$msg" || die "git commit failed."
+  say "Committed: $msg"
+}
+
+# ------------------------------------------------------------------ sync --
+cmd_sync() {
+  local msg="" before clash
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -m) [ $# -ge 2 ] || die "-m needs a message"; msg="$2"; shift 2 ;;
+      --auto) AUTO=1; shift ;;
+      *) die "unknown option for sync: $1" ;;
+    esac
+  done
+
+  cd "$DOTFILES_DIR" || die "No repo at $DOTFILES_DIR"
+  [ -d .git ] || die "$DOTFILES_DIR is not a git repo"
+  if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ] || [ -f .git/MERGE_HEAD ]; then
+    die "A merge or rebase is unfinished in ~/dotfiles. Finish it first (git status)."
+  fi
+  lock
+  [ "$AUTO" = 1 ] && echo "--- $(date '+%Y-%m-%d %H:%M:%S') auto-sync"
+
+  # 1. Commit what you changed here (iTerm2 settings, configs, Brewfile edits).
+  if commit_staged "$msg"; then msg=""; else say "No local changes."; fi
+
+  # 2. Bring in the other Mac's changes.
+  git fetch -q origin || die "Can't reach GitHub (offline?). Changes are committed locally; run 'dot sync' again later."
+  before="$(git rev-parse HEAD)"
+  if ! git rebase -q '@{u}' >/dev/null 2>&1; then
+    clash="$(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+    clash="${clash% }"
+    git rebase --abort >/dev/null 2>&1 || true
+    die "Both Macs changed ${clash:-the same file}. Nothing lost; sort it out with: cd ~/dotfiles && git pull --rebase"
+  fi
+  if ! git diff --quiet "$before" HEAD -- iterm2/; then
+    if pgrep -x iTerm2 >/dev/null; then
+      warn "iTerm2 settings changed on your other Mac. Quit and reopen iTerm2 to load them."
+      notify "iTerm2 settings changed on your other Mac. Quit and reopen iTerm2 to load them."
+    else
+      say "Pulled iTerm2 settings from your other Mac."
+    fi
+  fi
+  if ! git diff --quiet "$before" HEAD -- Brewfile; then
+    say "The Brewfile has new entries from your other Mac. Run 'dot update' to install them here."
+  fi
+
+  # 3. Add packages installed on this Mac, on top of the latest Brewfile, so
+  #    both Macs adding packages never collide.
+  brewfile_merge
+  commit_staged "${msg:-Brewfile: add packages installed on $(host_name)}" || true
+
+  # 4. Push.
+  if [ "$(git rev-list --count '@{u}..HEAD')" -gt 0 ]; then
+    git push -q || die "Push failed. Check 'gh auth status', then run 'dot sync' again."
+    say "Pushed to $(git remote get-url origin)"
+  else
+    say "GitHub already up to date."
+  fi
+}
+
+# ------------------------------------------------------------------ link --
+cmd_link() {
+  cd "$DOTFILES_DIR"
+  mkdir -p "$HOME/.local/bin"
+  ln -sf "$DOTFILES_DIR/bin/dot" "$HOME/.local/bin/dot"
+  case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) warn "$HOME/.local/bin is not on your PATH, so 'dot' won't be found. Add to zsh/.zshrc:  export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
+  esac
+  if ! command -v stow >/dev/null 2>&1; then
+    warn "stow not installed (brew install stow); skipped linking packages."
+    return 0
+  fi
+  local d pkg
+  for d in */; do
+    pkg="${d%/}"
+    case " $NOT_STOWED " in *" $pkg "*) continue ;; esac
+    if stow --dir="$DOTFILES_DIR" --target="$HOME" --restow "$pkg" 2>/dev/null; then
+      echo "    linked $pkg"
+    else
+      warn "stow could not link '$pkg' (a real file is in the way?). Try: cd ~/dotfiles && stow -nv $pkg"
+    fi
+  done
+}
+
+# ----------------------------------------------------------------- iterm --
+cmd_iterm() {
+  local want="$DOTFILES_DIR/iterm2" cur on
+  cur="$(defaults read com.googlecode.iterm2 PrefsCustomFolder 2>/dev/null || true)"
+  cur="${cur/#\~/$HOME}"
+  on="$(defaults read com.googlecode.iterm2 LoadPrefsFromCustomFolder 2>/dev/null || true)"
+  if [ "$cur" = "$want" ] && [ "$on" = 1 ]; then
+    say "iTerm2 already loads its settings from $want"
+    return 0
+  fi
+  if pgrep -x iTerm2 >/dev/null; then
+    warn "Quit iTerm2 and run 'dot iterm' from Terminal.app; iTerm2 overwrites this setting when it quits."
+    return 1
+  fi
+  defaults write com.googlecode.iterm2 PrefsCustomFolder -string "$want"
+  defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
+  say "iTerm2 will load its settings from $want"
+  say "Once, in iTerm2: Settings > General > Settings > 'Save changes' > Automatically"
+}
+
+# ------------------------------------------------------------- autosync --
+cmd_autosync() {
+  local domain
+  domain="gui/$(id -u)"
+  case "${1:-status}" in
+    on)
+      mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+      cat > "$AGENT_PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$AGENT_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$DOTFILES_DIR/bin/dot</string>
+    <string>sync</string>
+    <string>--auto</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>18</integer>
+    <key>Minute</key>
+    <integer>7</integer>
+  </dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>DOTFILES_DIR</key>
+    <string>$DOTFILES_DIR</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>$LOG</string>
+  <key>StandardErrorPath</key>
+  <string>$LOG</string>
+</dict>
+</plist>
+EOF
+      launchctl bootout "$domain/$AGENT_LABEL" >/dev/null 2>&1 || true
+      launchctl bootstrap "$domain" "$AGENT_PLIST" 2>/dev/null \
+        || { sleep 2; launchctl bootstrap "$domain" "$AGENT_PLIST"; }
+      say "Auto-sync on: daily at 18:07 (if the Mac is asleep, it runs on wake)."
+      say "Log: $LOG"
+      ;;
+    off)
+      launchctl bootout "$domain/$AGENT_LABEL" >/dev/null 2>&1 || true
+      rm -f "$AGENT_PLIST"
+      say "Auto-sync off."
+      ;;
+    status)
+      if launchctl print "$domain/$AGENT_LABEL" >/dev/null 2>&1; then
+        say "Auto-sync: on (daily 18:07). Last log lines:"
+        tail -n 5 "$LOG" 2>/dev/null || echo "    (no runs yet)"
+      else
+        say "Auto-sync: off  (turn on with: dot autosync on)"
+      fi
+      ;;
+    *) die "usage: dot autosync on|off|status" ;;
+  esac
+}
+
+# ---------------------------------------------------------------- status --
+cmd_status() {
+  cd "$DOTFILES_DIR"
+  git status -sb
+  say "Last commit: $(git log -1 --format='%cr — %s')"
+  cmd_autosync status
+}
+
+cmd_update() {
+  cmd_sync ${1+"$@"}
+  cmd_link
+  if command -v brew >/dev/null 2>&1; then
+    say "Installing Brewfile entries missing on this Mac..."
+    brew bundle install --file="$DOTFILES_DIR/Brewfile" --no-upgrade \
+      || warn "Some Brewfile entries failed to install; see above."
+  fi
+}
+
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "${1:-help}" in
+  sync)     shift; cmd_sync ${1+"$@"} ;;
+  update)   shift; cmd_update ${1+"$@"} ;;
+  link)     cmd_link ;;
+  iterm)    cmd_iterm ;;
+  autosync) shift; cmd_autosync "${1:-status}" ;;
+  status)   cmd_status ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac

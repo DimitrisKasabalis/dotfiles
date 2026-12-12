@@ -1,10 +1,19 @@
 tap "ethereum/ethereum"
+tap "multica-ai/tap"
 tap "stripe/stripe-cli"
 tap "supabase/tap"
-# TIFF library and utilities
-brew "libtiff"
+# Plugin manager for zsh, inspired by antigen and antibody
+brew "antidote"
+# Improved shell history for zsh, bash, fish and nushell
+brew "atuin"
+# Bourne-Again SHell, a UNIX command interpreter
+brew "bash"
+# Clone of cat(1) with syntax highlighting and Git integration
+brew "bat"
 # GNU File, Shell, and Text utilities
 brew "coreutils"
+# Modern, maintained replacement for ls
+brew "eza"
 # Simple, fast and user-friendly alternative to find
 brew "fd"
 # Play, record, convert, and stream select audio and video codecs
@@ -15,12 +24,18 @@ brew "fish"
 brew "flyctl"
 # Fast and simple Node.js version manager
 brew "fnm"
+# Command-line fuzzy finder written in Go
+brew "fzf"
 # Geometry Engine
 brew "geos"
 # Library for USB device access
 brew "libusb"
+# TIFF library and utilities
+brew "libtiff"
 # Cartographic Projections Library
 brew "proj"
+# PDF rendering library (based on the xpdf-3.0 code base)
+brew "poppler"
 # Geospatial Data Abstraction Library
 brew "gdal"
 # Open-source, cross-platform JavaScript runtime environment
@@ -31,6 +46,8 @@ brew "gemini-cli"
 brew "gh"
 # Distributed revision control system
 brew "git"
+# Syntax-highlighting pager for git and diff output
+brew "git-delta"
 # Render markdown on the CLI
 brew "glow"
 # Improved top (interactive process viewer)
@@ -47,6 +64,8 @@ brew "make"
 brew "mole"
 # NCurses Disk Usage
 brew "ncdu"
+# Incremental parsing library
+brew "tree-sitter"
 # Ambitious Vim-fork focused on extensibility and agility
 brew "neovim"
 # Manage multiple Node.js versions
@@ -55,6 +74,8 @@ brew "nvm"
 brew "pandoc"
 # Tool for managing OCI containers and pods
 brew "podman"
+# Theme for zsh
+brew "powerlevel10k"
 # Interpreted, interactive, object-oriented programming language
 brew "python@3.13"
 # Persistent key-value database, with built-in net interface
@@ -64,26 +85,47 @@ brew "ripgrep"
 # Contract-oriented programming language
 brew "solidity"
 # Cross-shell prompt for astronauts
-brew "powerlevel10k"
 brew "starship"
 # Crypto and x509 Swiss-Army-Knife
 brew "step"
-# Open source Firebase alternative
+# Organize software neatly under a single directory tree (e.g. /usr/local)
+brew "stow"
+# Postgres development platform
 brew "supabase"
+# Modernized, complete, self-contained TeX/LaTeX engine
+brew "tectonic"
+# Terminal multiplexer
+brew "tmux"
 # Anonymizing overlay network for TCP
 brew "tor"
 # Display directories as trees (with optional color/HTML output)
 brew "tree"
-# Incremental parsing library
-brew "tree-sitter"
+# Markup-based typesetting system
+brew "typst"
 # Extraction utility for .zip compressed archives
 brew "unzip"
+# Extremely fast Python package installer and resolver, written in Rust
+brew "uv"
 # JavaScript package manager
 brew "yarn"
+# Blazing fast terminal file manager written in Rust, based on async I/O
+brew "yazi"
 # Shell extension to navigate your filesystem faster
 brew "zoxide"
-# Stripe CLI utility
-brew "stripe/stripe-cli/stripe"
+# Next-generation plugin manager for zsh
+brew "zplug"
+# UNIX shell (command interpreter)
+brew "zsh"
+# Fish-like fast/unobtrusive autosuggestions for zsh
+brew "zsh-autosuggestions"
+# Additional completion definitions for zsh
+brew "zsh-completions"
+# Zsh port of Fish shell's history search
+brew "zsh-history-substring-search"
+# Fish shell like syntax highlighting for zsh
+brew "zsh-syntax-highlighting"
+# Better and friendly vi(vim) mode plugin for ZSH
+brew "zsh-vi-mode"
 # View, print, and comment on PDF documents
 cask "adobe-acrobat-reader"
 # Chromium based browser
@@ -100,7 +142,13 @@ cask "cursor"
 cask "discord"
 # App to build and share containerised applications and microservices
 cask "docker-desktop"
+# Finds duplicate files in a computer system
+cask "dupeguru"
 cask "font-meslo-lg-nerd-font"
+# Terminal emulator as alternative to Apple's Terminal app
+cask "iterm2"
+# Free cross-platform office suite, fresh version
+cask "libreoffice"
 # Shows the next meeting in the menu bar
 cask "meetingbar"
 # Minimal installer for conda
@@ -113,8 +161,6 @@ cask "obsidian"
 cask "podman-desktop"
 # Collaboration platform for API development
 cask "postman"
-# Geographic Information System
-cask "qgis@ltr"
 # Control your tools with a few keystrokes
 cask "raycast"
 # Music streaming service
@@ -131,12 +177,17 @@ cask "zoom"
 cask "zotero"
 vscode "anthropic.claude-code"
 vscode "codeium.codeium"
+vscode "codexbuild.codex-build"
 vscode "eamodio.gitlens"
 vscode "ecmel.vscode-html-css"
+vscode "esbenp.prettier-vscode"
+vscode "foam.foam-vscode"
 vscode "genieai.chatgpt-vscode"
 vscode "github.vscode-github-actions"
+vscode "google.geminicodeassist"
 vscode "jebbs.plantuml"
 vscode "juanblanco.solidity"
+vscode "kortina.vscode-markdown-notes"
 vscode "mcanouil.quarto-wizard"
 vscode "ms-azuretools.vscode-containers"
 vscode "ms-python.debugpy"
@@ -151,11 +202,14 @@ vscode "ms-toolsai.vscode-jupyter-slideshow"
 vscode "ms-vscode-remote.remote-containers"
 vscode "ms-vscode-remote.remote-ssh"
 vscode "ms-vscode-remote.remote-ssh-edit"
+vscode "ms-vscode.makefile-tools"
 vscode "ms-vscode.remote-explorer"
 vscode "openai.chatgpt"
+vscode "philipbe.theme-gray-matter"
 vscode "quarto.quarto"
 vscode "rooveterinaryinc.roo-cline"
 vscode "saoudrizwan.claude-dev"
+vscode "tchayen.markdown-links"
 vscode "tintinweb.graphviz-interactive-preview"
 vscode "tintinweb.solidity-visual-auditor"
 vscode "tintinweb.vscode-ethover"
@@ -164,6 +218,7 @@ vscode "tintinweb.vscode-solidity-flattener"
 vscode "tintinweb.vscode-solidity-language"
 vscode "tomoki1207.pdf"
 vscode "vscodevim.vim"
+vscode "yzhang.markdown-all-in-one"
 go "golang.org/x/tools/cmd/callgraph"
 go "github.com/go-delve/delve/cmd/dlv"
 go "github.com/davidrjenni/reftools/cmd/fillswitch"
@@ -186,6 +241,4 @@ go "github.com/josharian/impl"
 go "github.com/tmc/json-to-struct"
 go "go.uber.org/mock/mockgen"
 go "github.com/kyoh86/richgo"
-cargo "fnm"
-cargo "tree-sitter-cli"
 uv "claude-swap"

@@ -4,40 +4,88 @@ macOS development environment, managed with [GNU Stow](https://www.gnu.org/softw
 
 ## Install on a fresh Mac
 
+Run this in **Terminal.app** (iTerm2 isn't installed yet, and it must not be
+running when `install.sh` points it at this repo).
+
 ```bash
-git clone <this-repo> ~/dotfiles
-cd ~/dotfiles
-./install.sh
+# 1. Homebrew and the GitHub CLI; sign in so the repo can be cloned and pushed
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+eval "$(/opt/homebrew/bin/brew shellenv)"
+brew install gh && gh auth login
+
+# 2. Clone and install
+gh repo clone DimitrisKasabalis/dotfiles ~/dotfiles
+cd ~/dotfiles && ./install.sh
+
+# 3. Keep this Mac in sync from now on (full path: the new PATH loads in a new shell)
+~/dotfiles/bin/dot autosync on
 ```
 
-The script installs Homebrew, runs the `Brewfile`, installs Stow, backs up
-any existing dotfiles, and symlinks each package into `$HOME`.
+The script runs the `Brewfile`, installs Stow, backs up any existing
+dotfiles, symlinks each package into `$HOME`, puts the `dot` command in
+`~/.local/bin`, and points iTerm2 at `iterm2/`.
+
+Then open iTerm2 once and set *Settings → General → Settings → Save changes*
+to **Automatically**, so every settings change lands in the repo straight away.
 
 ## Layout
 
 | package | what it manages |
 |---------|-----------------|
-| `zsh/`  | `.zshrc`, `.zprofile`, `.zshenv` |
+| `zsh/`  | `.zshrc`, `.zprofile`, `.zshenv`, `.p10k.zsh`, `.zsh_plugins.txt` |
 | `git/`  | `.gitconfig`, `.gitignore_global` |
-| `nvim/` | `~/.config/nvim/` |
-| `gh/`   | `~/.config/gh/config.yml` (no auth!) |
-| `htop/` | `~/.config/htop/htoprc` |
-| `claude/` | `~/.claude/CLAUDE.md`, `~/.claude/settings.json` |
-| `ssh/`  | `~/.ssh/config` (config only, never keys) |
-| `starship/` | `~/.config/starship.toml` (prompt) |
-| `iterm2/` | iTerm2 prefs — **not stowed**, see below |
+| `starship/` | `~/.config/starship.toml` (unused since the switch to powerlevel10k) |
+| `iterm2/` | iTerm2 settings — **not stowed**, see below |
 | `macos/defaults.sh` | sensible macOS settings |
-| `Brewfile` | every brew formula, cask, and Mac App Store app |
+| `Brewfile` | every brew formula, cask, Mac App Store app and VS Code extension |
+| `bin/dot` | the sync command — **not stowed**, see below |
+
+Planned but not added yet: `nvim/`, `gh/` (config only, never `hosts.yml`),
+`htop/`, `claude/`, `ssh/` (config only, never keys).
+
+## Keeping both Macs in sync: `dot`
+
+```bash
+dot sync            # commit this Mac's changes, pull the other Mac's, push
+dot sync -m "msg"   # same, with your own commit message
+dot update          # sync, re-link packages, install Brewfile entries missing here
+dot status          # what changed, last commit, auto-sync state
+dot autosync on     # run `dot sync` every day at 18:07 (off: dot autosync off)
+dot link            # re-create the symlinks (after adding a package)
+dot iterm           # point iTerm2 at iterm2/ (quit iTerm2 first)
+```
+
+How it behaves:
+
+- **iTerm2**: iTerm2 writes its settings into `iterm2/`; `dot sync` commits
+  them. When settings arrive from the other Mac while iTerm2 is open, `dot`
+  tells you to quit and reopen it. Do that before changing any setting, or
+  iTerm2 writes its old settings back over the new ones.
+- **Brewfile**: `dot sync` adds whatever is installed on this Mac and never
+  removes anything, so the two Macs don't undo each other. To drop a package
+  everywhere, delete its line (and the comment above it) from the `Brewfile`
+  and `brew uninstall` it on each Mac. `.gitattributes` sets
+  `Brewfile merge=union`, so additions from both Macs merge without conflicts.
+- **Secrets**: `dot sync` refuses to commit anything that looks like a GitHub,
+  OpenAI, AWS, Slack or Google token, or a private key.
+- **Same setting changed on both Macs**: sync stops (and posts a notification
+  when it runs automatically). Nothing is lost; your commit stays local. Fix
+  with `cd ~/dotfiles && git pull --rebase`, keep the version you want,
+  `git add` it, `git rebase --continue`, then `dot sync`.
+- **Auto-sync** runs as a LaunchAgent (`~/Library/LaunchAgents/local.dotfiles.sync.plist`),
+  is silent when all is well, and logs to `~/Library/Logs/dotfiles-sync.log`.
 
 ## iTerm2
 
 `iterm2/` is not a stow package. iTerm2 reads and writes the plist itself:
 *Settings → General → Preferences → Load preferences from a custom folder*,
-pointed at `~/dotfiles/iterm2`. `install.sh` sets this via `defaults write`
+pointed at `~/dotfiles/iterm2`. `install.sh` sets this with `dot iterm`
 (iTerm2 must be closed at the time, or it overwrites the keys on quit).
+Set *Save changes* to **Automatically** on each Mac.
 
-iTerm2 rewrites `iterm2/com.googlecode.iterm2.plist` every time it quits, so
-expect the repo to go dirty after each session. That is normal, not drift.
+iTerm2 rewrites `iterm2/com.googlecode.iterm2.plist` when settings change or
+when it quits, so expect the repo to go dirty after each session. That is
+normal, not drift; `dot sync` commits it.
 
 If iTerm2 reports *"Failed to load settings from custom directory"*, the folder
 path is wrong. Check it and reset it — quit iTerm2 first, or it will overwrite
@@ -61,8 +109,8 @@ config and meant this repo's `.zshrc` never loaded at all.
 ## Common tasks
 
 ```bash
-# Refresh Brewfile after installing new tools
-brew bundle dump --describe --force --file=~/dotfiles/Brewfile
+# Record new tools and settings (also runs daily with `dot autosync on`)
+dot sync
 
 # Add a new package
 mkdir -p ~/dotfiles/foo/.config/foo
@@ -73,7 +121,7 @@ cd ~/dotfiles && stow foo
 cd ~/dotfiles && stow -D foo
 
 # Re-link everything (after pulling changes)
-cd ~/dotfiles && stow --restow zsh git nvim gh htop claude ssh starship
+dot link
 ```
 
 ## Never committed

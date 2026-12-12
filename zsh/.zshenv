@@ -16,3 +16,4 @@ export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 # ---------- Editor ----------
 export EDITOR="nvim"
 export VISUAL="nvim"
+. "$HOME/.cargo/env"

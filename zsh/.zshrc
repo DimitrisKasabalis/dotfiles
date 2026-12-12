@@ -69,3 +69,5 @@ alias vim='nvim'
 
 # activate the project venv from anywhere in the repo
 alias va='source bioclima/bin/activate'
+
+[[ "$TERM_PROGRAM" == "kiro" ]] && . "$(kiro --locate-shell-integration-path zsh)"

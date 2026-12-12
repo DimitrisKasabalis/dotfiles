@@ -1,1 +1,3 @@
 *.plist diff=plist
+# Both Macs add packages to the Brewfile; keep both sides instead of conflicting.
+Brewfile merge=union
