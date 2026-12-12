@@ -57,7 +57,7 @@ brewfile_merge() {
   local bf="$DOTFILES_DIR/Brewfile" dump merged before after
   dump="$(mktemp)"; merged="$(mktemp)"
   [ -f "$bf" ] || : > "$bf"
-  if ! brew bundle dump --describe --force --file="$dump" >/dev/null 2>"$merged"; then
+  if ! brew bundle dump --force --file="$dump" >/dev/null 2>"$merged"; then
     warn "brew bundle dump failed; Brewfile left as is. brew said:"
     tail -n 5 "$merged" | sed 's/^/      /' >&2
     rm -f "$dump" "$merged"
