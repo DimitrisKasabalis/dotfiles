@@ -370,6 +370,8 @@
 	</dict>
 	<key>Default Bookmark Guid</key>
 	<string>6B7D207E-39EC-46A8-BFEE-A52D45730DCD</string>
+	<key>EnableAPIServer</key>
+	<true/>
 	<key>GlobalKeyMap</key>
 	<dict>
 		<key>0x19-0x60000</key>
